@@ -1,0 +1,696 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email == 'zezo04216@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function profile() { return get(/databases/$(database)/documents/users/$(uid())).data; }
+    function hasProfile() { return exists(/databases/$(database)/documents/users/$(uid())); }
+    function roleIs(r) { return signedIn() && hasProfile() && profile().role == r; }
+    // A live combined plan ("الشاملة") unlocks extra provider tracks; admin sets these fields on activation.
+    function extraTrack(t) {
+      return signedIn() && hasProfile()
+        && profile().get('extraTracks', []).hasAny([t])
+        && profile().get('extraUntilMs', 0) > request.time.toMillis();
+    }
+    // Active Premium client plan: admin stamps premiumUntilMs on activation.
+    // Free trial (admin-stamped trialStartMs, 2 days) unlocks the Premium features too.
+    function trialLive() { return signedIn() && hasProfile() && profile().get('trialStartMs', 0) > 0 && profile().get('trialStartMs', 0) + 172800000 > request.time.toMillis(); }
+    function premiumLive() { return isAdmin() || (signedIn() && hasProfile() && profile().get('premiumUntilMs', 0) > request.time.toMillis()) || trialLive(); }
+    // Active Royal/Platinum provider plan: admin stamps planTier/planUntilMs on subscription activation.
+    function providerTopLive() { return isAdmin() || (signedIn() && hasProfile() && profile().get('planUntilMs', 0) > request.time.toMillis() && profile().get('planTier', '') in ['royal','platinum']); }
+    function isStr(v, max) { return v is string && v.size() <= max; }
+    // Per-account free invitation period: 2 days from the account's own trialStartMs.
+    function ownerLive(oid) {
+      return exists(/databases/$(database)/documents/users/$(oid))
+        && (get(/databases/$(database)/documents/users/$(oid)).data.get('clientUntilMs', 0) > request.time.toMillis()
+            || get(/databases/$(database)/documents/users/$(oid)).data.get('trialStartMs', 0) + 172800000 > request.time.toMillis());
+    }
+    // Provider free month: started once, on the first listing, by writing trialStartMs (within 5 min of server time) together with an
+    // 'approved' trialRequests/<phone> doc in the same batch. The doc id is the phone, so one phone can never get a second month.
+    function provRole(r) { return r in ['venue_owner','photographer','service_provider']; }
+    function provTrialStart(userId) {
+      return signedIn() && uid() == userId && provRole(resource.data.role)
+        && resource.data.get('trialStartMs', 0) == 0
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trialStartMs','trialPhone'])
+        && request.resource.data.trialStartMs is int
+        && request.resource.data.trialStartMs > request.time.toMillis() - 300000
+        && request.resource.data.trialStartMs < request.time.toMillis() + 300000
+        && request.resource.data.trialPhone is string && request.resource.data.trialPhone.matches('^201[0125][0-9]{8}$')
+        && getAfter(/databases/$(database)/documents/trialRequests/$(request.resource.data.trialPhone)).data.userId == userId
+        && getAfter(/databases/$(database)/documents/trialRequests/$(request.resource.data.trialPhone)).data.status == 'approved';
+    }
+    function provAutoReq(pid) {
+      return signedIn() && hasProfile() && provRole(profile().role) && profile().get('trialStartMs', 0) == 0
+        && pid.matches('^201[0125][0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['userId','name','phone','status','createdAt'])
+        && request.resource.data.userId == uid() && request.resource.data.phone == pid
+        && request.resource.data.status == 'approved'
+        && isStr(request.resource.data.name, 120) && isStr(request.resource.data.createdAt, 40)
+        && getAfter(/databases/$(database)/documents/users/$(uid())).data.get('trialPhone', '') == pid
+        && getAfter(/databases/$(database)/documents/users/$(uid())).data.get('trialStartMs', 0) > 0;
+    }
+    function userIsAdmin(oid) { return exists(/databases/$(database)/documents/users/$(oid)) && get(/databases/$(database)/documents/users/$(oid)).data.role == 'admin'; }
+    // A card works for guests while its owner's subscription/trial is live. Cards paid one by one (price > 0, admin-activated) and the admin's own cards stay live.
+    function cardOwnerOk(inv) { return inv.get('designPriceEgp', 0) > 0 || ownerLive(inv.ownerId) || userIsAdmin(inv.ownerId); }
+    function invLive(slug) {
+      return !exists(/databases/$(database)/documents/invitations/$(slug))
+        || cardOwnerOk(get(/databases/$(database)/documents/invitations/$(slug)).data);
+    }
+
+    // Premium (plan-client-premium, 1000) only invitation designs: admin-stamped premiumUntilMs or the admin may create them.
+    function premiumDesign(d) { return d in ['noirgold','sagewreath','redroses','bluegold','lilacbloom','blushpeony']; }
+    function premOk(d) { return !premiumDesign(d) || isAdmin() || (hasProfile() && profile().get('premiumUntilMs', 0) > request.time.toMillis()) || trialLive(); }
+
+    match /{document=**} { allow read, write: if false; }
+
+    // ---- users ----
+    match /users/{userId} {
+      allow read: if isAdmin() || (signedIn() && uid() == userId);
+      allow create: if signedIn() && uid() == userId
+        && request.resource.data.id == userId
+        && request.resource.data.status == 'active'
+        && request.resource.data.keys().hasOnly(['id','name','email','phone','role','status','avatarUrl','city','bio','createdAt'])
+        && isStr(request.resource.data.name, 120)
+        && (request.resource.data.role in ['client','venue_owner','photographer','service_provider']
+            || (request.resource.data.role == 'admin' && isAdmin()));
+      allow update: if isAdmin() || provTrialStart(userId)
+        || (signedIn() && uid() == userId
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','city','bio','avatarUrl','email','role','providerInterest'])
+            && (request.resource.data.role == resource.data.role
+                || (request.resource.data.role == 'admin' && isAdmin())
+                || (resource.data.role == 'client' && request.resource.data.role in ['venue_owner','photographer','service_provider'])));
+      allow delete: if false;
+    }
+
+    // ---- free-trial requests: one per Egyptian WhatsApp number (the doc id), admin approves and starts the trial ----
+    match /trialRequests/{pid} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == uid());
+      allow create: if provAutoReq(pid) || signedIn() && hasProfile() && profile().get('trialStartMs', 0) == 0
+        && pid.matches('^201[0125][0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['userId','name','phone','status','createdAt'])
+        && request.resource.data.userId == uid() && request.resource.data.phone == pid
+        && request.resource.data.status == 'pending'
+        && isStr(request.resource.data.name, 120) && isStr(request.resource.data.createdAt, 40);
+      allow update, delete: if isAdmin();
+    }
+
+    // ---- listings: venues / photographers / services ----
+    match /venues/{id} {
+      allow read: if resource.data.status == 'approved' || isAdmin() || (signedIn() && resource.data.ownerId == uid());
+      allow create: if signedIn() && request.resource.data.ownerId == uid()
+        && (roleIs('venue_owner') || extraTrack('venue') || isAdmin())
+        && (isAdmin() || (request.resource.data.status == 'pending' && request.resource.data.featured == false))
+        && (isAdmin() || !request.resource.data.keys().hasAny(['membershipTier','membershipLabelAr','membershipUntil']))
+        && request.resource.data.avgRating == 0 && request.resource.data.reviewsCount == 0;
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerId == uid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingEdit','updatedAt'])
+            && (!('pendingEdit' in request.resource.data) || (request.resource.data.pendingEdit.keys().hasOnly(['titleAr','descriptionAr','city','area','pricePerEvent','workingHours','coverImage'])
+              && isStr(request.resource.data.pendingEdit.get('titleAr', ''), 150) && isStr(request.resource.data.pendingEdit.get('descriptionAr', ''), 3000)
+              && request.resource.data.pendingEdit.get('pricePerEvent', 0) is number && request.resource.data.pendingEdit.get('pricePerEvent', 0) >= 0)));
+      allow delete: if isAdmin();
+      match /gallery/{n} {
+        allow read: if signedIn() && (get(/databases/$(database)/documents/venues/$(id)).data.status == 'approved'
+          || isAdmin() || (signedIn() && get(/databases/$(database)/documents/venues/$(id)).data.ownerId == uid()));
+        allow create, update: if isAdmin()
+          && n.matches('^([0-9]|[1-9][0-9]|1[0-9][0-9])$')
+          && request.resource.data.keys().hasOnly(['i','data','createdAt','r2'])
+          && request.resource.data.i is int
+          && ((isStr(request.resource.data.get('data', ''), 500000) && request.resource.data.get('data', '').matches('^data:image/.*') && !('r2' in request.resource.data)) || (request.resource.data.get('r2', false) == true && !('data' in request.resource.data)))
+          && isStr(request.resource.data.createdAt, 40);
+        allow delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/venues/$(id)).data.ownerId == uid());
+      }
+      match /galleryPending/{n} {
+        allow read, delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/venues/$(id)).data.ownerId == uid());
+        allow create, update: if signedIn()
+          && (isAdmin() || get(/databases/$(database)/documents/venues/$(id)).data.ownerId == uid())
+          && n.matches('^([0-9]|[1-9][0-9]|1[0-9][0-9])$')
+          && request.resource.data.keys().hasOnly(['i','data','createdAt','r2'])
+          && request.resource.data.i is int
+          && ((isStr(request.resource.data.get('data', ''), 500000) && request.resource.data.get('data', '').matches('^data:image/.*') && !('r2' in request.resource.data)) || (request.resource.data.get('r2', false) == true && !('data' in request.resource.data)))
+          && isStr(request.resource.data.createdAt, 40);
+      }
+    }
+    match /photographers/{id} {
+      allow read: if resource.data.status == 'approved' || isAdmin() || (signedIn() && resource.data.ownerId == uid());
+      allow create: if signedIn() && request.resource.data.ownerId == uid()
+        && (roleIs('photographer') || extraTrack('photographer') || isAdmin())
+        && (isAdmin() || (request.resource.data.status in ['pending','approved'] && request.resource.data.featured == false))
+        && (isAdmin() || !request.resource.data.keys().hasAny(['membershipTier','membershipLabelAr','membershipUntil']))
+        && request.resource.data.avgRating == 0 && request.resource.data.reviewsCount == 0;
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerId == uid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingEdit','updatedAt'])
+            && (!('pendingEdit' in request.resource.data) || (request.resource.data.pendingEdit.keys().hasOnly(['displayName','bioAr','city','studioLocation','startingPrice','workingHours','coverImage','gender'])
+              && isStr(request.resource.data.pendingEdit.get('displayName', ''), 150) && isStr(request.resource.data.pendingEdit.get('bioAr', ''), 3000)
+              && request.resource.data.pendingEdit.get('startingPrice', 0) is number && request.resource.data.pendingEdit.get('startingPrice', 0) >= 0
+              && request.resource.data.pendingEdit.get('gender', '') in ['', 'male', 'female'])));
+      allow delete: if isAdmin();
+      match /gallery/{n} {
+        allow read: if signedIn() && (get(/databases/$(database)/documents/photographers/$(id)).data.status == 'approved'
+          || isAdmin() || (signedIn() && get(/databases/$(database)/documents/photographers/$(id)).data.ownerId == uid()));
+        allow create, update: if isAdmin()
+          && n.matches('^([0-9]|[1-9][0-9]|1[0-9][0-9])$')
+          && request.resource.data.keys().hasOnly(['i','data','createdAt','r2'])
+          && request.resource.data.i is int
+          && ((isStr(request.resource.data.get('data', ''), 500000) && request.resource.data.get('data', '').matches('^data:image/.*') && !('r2' in request.resource.data)) || (request.resource.data.get('r2', false) == true && !('data' in request.resource.data)))
+          && isStr(request.resource.data.createdAt, 40);
+        allow delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/photographers/$(id)).data.ownerId == uid());
+      }
+      match /albumPhotos/{aid} {
+        allow read: if get(/databases/$(database)/documents/photographers/$(id)).data.status == 'approved'
+          || isAdmin() || (signedIn() && get(/databases/$(database)/documents/photographers/$(id)).data.ownerId == uid());
+        allow create: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/photographers/$(id)).data.ownerId == uid())
+          && request.resource.data.keys().hasOnly(['photos','createdAt'])
+          && request.resource.data.photos is list && request.resource.data.photos.size() <= 40
+          && isStr(request.resource.data.createdAt, 40);
+        allow update, delete: if isAdmin();
+      }
+      match /galleryPending/{n} {
+        allow read, delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/photographers/$(id)).data.ownerId == uid());
+        allow create, update: if signedIn()
+          && (isAdmin() || get(/databases/$(database)/documents/photographers/$(id)).data.ownerId == uid())
+          && n.matches('^([0-9]|[1-9][0-9]|1[0-9][0-9])$')
+          && request.resource.data.keys().hasOnly(['i','data','createdAt','r2'])
+          && request.resource.data.i is int
+          && ((isStr(request.resource.data.get('data', ''), 500000) && request.resource.data.get('data', '').matches('^data:image/.*') && !('r2' in request.resource.data)) || (request.resource.data.get('r2', false) == true && !('data' in request.resource.data)))
+          && isStr(request.resource.data.createdAt, 40);
+      }
+    }
+    match /services/{id} {
+      allow read: if resource.data.status == 'approved' || isAdmin() || (signedIn() && resource.data.ownerId == uid());
+      allow create: if signedIn() && request.resource.data.ownerId == uid()
+        && (roleIs('service_provider') || extraTrack('services') || isAdmin())
+        && (isAdmin() || (request.resource.data.status == 'pending' && request.resource.data.featured == false))
+        && (isAdmin() || !request.resource.data.keys().hasAny(['membershipTier','membershipLabelAr','membershipUntil']))
+        && request.resource.data.avgRating == 0 && request.resource.data.reviewsCount == 0
+        && (isAdmin() || !(request.resource.data.category in ['decor','planning','flowers','kosha','dresses','suits','barber','music','catering','extras','other'])
+            || (request.resource.data.get('contactPhone','') is string && request.resource.data.get('contactPhone','').matches('^01[0125][0-9]{8}$')));
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.ownerId == uid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pendingEdit','updatedAt'])
+            && (!('pendingEdit' in request.resource.data) || (request.resource.data.pendingEdit.keys().hasOnly(['titleAr','descriptionAr','city','area','startingPrice','workingHours','coverImage'])
+              && isStr(request.resource.data.pendingEdit.get('titleAr', ''), 150) && isStr(request.resource.data.pendingEdit.get('descriptionAr', ''), 3000)
+              && request.resource.data.pendingEdit.get('startingPrice', 0) is number && request.resource.data.pendingEdit.get('startingPrice', 0) >= 0)));
+      allow delete: if isAdmin();
+      match /gallery/{n} {
+        allow read: if signedIn() && (get(/databases/$(database)/documents/services/$(id)).data.status == 'approved'
+          || isAdmin() || (signedIn() && get(/databases/$(database)/documents/services/$(id)).data.ownerId == uid()));
+        allow create, update: if isAdmin()
+          && n.matches('^([0-9]|[1-9][0-9]|1[0-9][0-9])$')
+          && request.resource.data.keys().hasOnly(['i','data','createdAt','r2'])
+          && request.resource.data.i is int
+          && ((isStr(request.resource.data.get('data', ''), 500000) && request.resource.data.get('data', '').matches('^data:image/.*') && !('r2' in request.resource.data)) || (request.resource.data.get('r2', false) == true && !('data' in request.resource.data)))
+          && isStr(request.resource.data.createdAt, 40);
+        allow delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/services/$(id)).data.ownerId == uid());
+      }
+      match /galleryPending/{n} {
+        allow read, delete: if signedIn() && (isAdmin() || get(/databases/$(database)/documents/services/$(id)).data.ownerId == uid());
+        allow create, update: if signedIn()
+          && (isAdmin() || get(/databases/$(database)/documents/services/$(id)).data.ownerId == uid())
+          && n.matches('^([0-9]|[1-9][0-9]|1[0-9][0-9])$')
+          && request.resource.data.keys().hasOnly(['i','data','createdAt','r2'])
+          && request.resource.data.i is int
+          && ((isStr(request.resource.data.get('data', ''), 500000) && request.resource.data.get('data', '').matches('^data:image/.*') && !('r2' in request.resource.data)) || (request.resource.data.get('r2', false) == true && !('data' in request.resource.data)))
+          && isStr(request.resource.data.createdAt, 40);
+      }
+    }
+
+    // ---- customer requests (only signed-in providers and admin see all; clients see their own) ----
+    match /requests/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.clientId == uid())
+        || (signedIn() && hasProfile() && profile().role in ['venue_owner','photographer','service_provider']);
+      allow create: if signedIn() && request.resource.data.clientId == uid() && request.resource.data.status == 'open';
+      allow update, delete: if isAdmin();
+      match /private/{docId} {
+        allow read: if isAdmin() || (signedIn() && resource.data.clientId == uid());
+        allow create: if signedIn() && request.resource.data.clientId == uid()
+          && get(/databases/$(database)/documents/requests/$(id)).data.clientId == uid();
+        allow update, delete: if isAdmin();
+      }
+      // Provider offers/replies to a customer request. Doc id = provider uid (one reply each).
+      match /replies/{rid} {
+        allow read: if isAdmin() || (signedIn() && (resource == null || resource.data.clientId == uid() || resource.data.providerId == uid()));
+        allow create: if signedIn() && rid == uid()
+          && request.resource.data.providerId == uid()
+          && hasProfile() && profile().role in ['venue_owner','photographer','service_provider']
+          && request.resource.data.clientId == get(/databases/$(database)/documents/requests/$(id)).data.clientId
+          && request.resource.data.clientId != uid()
+          && get(/databases/$(database)/documents/requests/$(id)).data.status == 'open'
+          && request.resource.data.status == 'sent'
+          && request.resource.data.priceEgp is int && request.resource.data.priceEgp >= 0 && request.resource.data.priceEgp <= 10000000
+          && isStr(request.resource.data.noteAr, 600);
+        allow update: if signedIn() && (
+          (resource.data.clientId == uid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+            && request.resource.data.status in ['accepted','ignored'])
+          || (resource.data.providerId == uid() && resource.data.status == 'sent'
+            && request.resource.data.status == 'sent'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['priceEgp','noteAr','serviceId','serviceTitle','providerPhone','updatedAt'])
+            && request.resource.data.priceEgp is int && request.resource.data.priceEgp >= 0 && request.resource.data.priceEgp <= 10000000
+            && isStr(request.resource.data.noteAr, 600))
+        ) || isAdmin();
+        allow delete: if isAdmin() || (signedIn() && resource.data.providerId == uid() && resource.data.status == 'sent');
+      }
+    }
+
+    // ---- bookings ----
+    match /bookings/{id} {
+      allow read: if isAdmin() || (signedIn() && (resource.data.clientId == uid() || resource.data.providerOwnerId == uid()));
+      allow create: if signedIn() && request.resource.data.clientId == uid()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.providerApproved == false && request.resource.data.adminApproved == false
+        && request.resource.data.targetType in ['venue','photographer','service']
+        && request.resource.data.providerOwnerId == get(/databases/$(database)/documents/$(request.resource.data.targetType == 'venue' ? 'venues' : (request.resource.data.targetType == 'photographer' ? 'photographers' : 'services'))/$(request.resource.data.targetId)).data.ownerId;
+      allow update: if isAdmin()
+        || (signedIn() && resource.data.providerOwnerId == uid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['providerApproved','providerNote','status','updatedAt'])
+            && request.resource.data.adminApproved == resource.data.adminApproved)
+        || (signedIn() && resource.data.clientId == uid()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+            && request.resource.data.status == 'cancelled');
+      allow delete: if isAdmin() || (signedIn() && resource.data.clientId == uid() && resource.data.status == 'rejected');
+      match /private/{docId} {
+        allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/bookings/$(id)).data.clientId == uid());
+        allow create: if signedIn() && get(/databases/$(database)/documents/bookings/$(id)).data.clientId == uid();
+        allow update, delete: if isAdmin();
+      }
+    }
+    // Public date-hold markers so everyone can see which dates are taken.
+    match /slots/{id} {
+      allow read: if true;
+      allow create: if signedIn() && (isAdmin()
+        || (request.resource.data.bookingId == 'manual'
+            && request.resource.data.targetType in ['venue','photographer']
+            && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && id == request.resource.data.targetType + '_' + request.resource.data.targetId + '_' + request.resource.data.date
+            && get(/databases/$(database)/documents/$(request.resource.data.targetType == 'venue' ? 'venues' : 'photographers')/$(request.resource.data.targetId)).data.ownerId == uid())
+        || (get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.providerOwnerId == uid()
+            && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.targetId == request.resource.data.targetId
+            && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.targetType == request.resource.data.targetType
+            && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.eventDate == request.resource.data.date));
+      allow delete: if signedIn() && (isAdmin()
+        || (resource.data.bookingId == 'manual'
+            && get(/databases/$(database)/documents/$(resource.data.targetType == 'venue' ? 'venues' : 'photographers')/$(resource.data.targetId)).data.ownerId == uid())
+        || get(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data.providerOwnerId == uid()
+        || get(/databases/$(database)/documents/bookings/$(resource.data.bookingId)).data.clientId == uid());
+      allow update: if false;
+    }
+
+    // ---- reviews ----
+    match /reviews/{id} {
+      allow read: if resource.data.status == 'approved' || isAdmin() || (signedIn() && resource.data.authorId == uid());
+      allow create: if signedIn() && request.resource.data.authorId == uid()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.verifiedBooking == true
+        && id == 'review_' + request.resource.data.bookingId
+        && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.clientId == uid()
+        && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.status == 'confirmed'
+        && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.targetId == request.resource.data.targetId
+        && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.targetType == request.resource.data.targetType
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && isStr(request.resource.data.commentAr, 1000);
+      allow update, delete: if isAdmin();
+    }
+
+    // ---- favorites ----
+    match /favorites/{id} {
+      allow read, delete: if signedIn() && (resource.data.userId == uid() || isAdmin());
+      allow create: if signedIn() && request.resource.data.userId == uid() && id.matches('^' + uid() + '_.*');
+      allow update: if false;
+    }
+
+    // ---- notifications ----
+    match /notifications/{id} {
+      allow read: if signedIn() && (resource.data.userId == uid() || (resource.data.userId == 'admin' && isAdmin()));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['id','userId','titleAr','bodyAr','kind','relatedRoute','isRead','createdAt'])
+        && request.resource.data.isRead == false
+        && request.resource.data.id == id
+        && request.resource.data.kind in ['system','approval','booking','review']
+        && isStr(request.resource.data.userId, 80) && isStr(request.resource.data.createdAt, 40)
+        && isStr(request.resource.data.get('relatedRoute', ''), 60) && !request.resource.data.get('relatedRoute', '').matches('.*[:.\\\\].*')
+        && isStr(request.resource.data.titleAr, 200) && isStr(request.resource.data.bodyAr, 1000)
+        && !(request.resource.data.titleAr + ' ' + request.resource.data.bodyAr).lower().matches('.*(http|www\\.|wa\\.me|t\\.me|\\.com|\\.net|bit\\.ly).*');
+      allow update: if signedIn() && (resource.data.userId == uid() || (resource.data.userId == 'admin' && isAdmin()))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isAdmin();
+    }
+
+
+    // Private admin notes for quick-added providers (phone numbers stay here, never on the public listing).
+    match /providerLeads/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // ---- in-platform quote requests: only the two sides and admin; text only, no phone numbers ----
+    function quoteOwner(t, id) {
+      return t == 'venue' ? get(/databases/$(database)/documents/venues/$(id)).data.ownerId
+        : t == 'photographer' ? get(/databases/$(database)/documents/photographers/$(id)).data.ownerId
+        : get(/databases/$(database)/documents/services/$(id)).data.ownerId;
+    }
+    match /quoteThreads/{tid} {
+      allow read: if signedIn() && (isAdmin() || resource.data.clientId == uid() || resource.data.providerId == uid());
+      allow create: if signedIn() && request.resource.data.clientId == uid() && request.resource.data.id == tid
+        && request.resource.data.keys().hasOnly(['id','weddingId','clientId','clientName','providerId','targetType','targetId','targetTitle','eventDate','details','status','providerPhone','createdAt','updatedAt','lastMessageAt','lastFrom'])
+        && request.resource.data.targetType in ['venue','photographer','service']
+        && isStr(request.resource.data.targetId, 80)
+        && request.resource.data.providerId == quoteOwner(request.resource.data.targetType, request.resource.data.targetId)
+        && request.resource.data.providerId != uid()
+        && request.resource.data.status == 'open' && request.resource.data.providerPhone == ''
+        && isStr(request.resource.data.details, 500) && request.resource.data.details.size() > 0
+        && !request.resource.data.details.matches('.*([0-9٠-٩۰-۹][ ._/,()+-]*){7,}.*')
+        && !request.resource.data.details.lower().matches('.*(whats|واتس|telegram|تيليجرام|تليجرام|تلجرام|instagram|انستجرام|انستا|facebook|فيسبوك|messenger|ماسنجر|@|http|www\\.|wa\\.me|t\\.me).*')
+        && isStr(request.resource.data.eventDate, 20) && isStr(request.resource.data.targetTitle, 160)
+        && isStr(request.resource.data.clientName, 120) && isStr(request.resource.data.createdAt, 40);
+      allow update: if signedIn() && (
+        (resource.data.providerId == uid() && resource.data.status in ['open','accepted']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','providerPhone','updatedAt','lastMessageAt','lastFrom'])
+          && request.resource.data.status in ['open','accepted','declined'] && isStr(request.resource.data.providerPhone, 30))
+        || (resource.data.clientId == uid() && resource.data.status in ['open','accepted']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','lastMessageAt','lastFrom'])
+          && request.resource.data.status in [resource.data.status, 'closed']
+          && request.resource.data.get('providerPhone', '') == resource.data.get('providerPhone', '')));
+      allow delete: if isAdmin();
+      match /messages/{mid} {
+        allow read: if signedIn() && (isAdmin()
+          || get(/databases/$(database)/documents/quoteThreads/$(tid)).data.clientId == uid()
+          || get(/databases/$(database)/documents/quoteThreads/$(tid)).data.providerId == uid());
+        allow create: if signedIn() && mid.matches('^[01][0-9][0-9]$')
+          && (get(/databases/$(database)/documents/quoteThreads/$(tid)).data.clientId == uid()
+              || get(/databases/$(database)/documents/quoteThreads/$(tid)).data.providerId == uid())
+          && get(/databases/$(database)/documents/quoteThreads/$(tid)).data.status in ['open','accepted']
+          && request.resource.data.keys().hasOnly(['from','text','createdAt'])
+          && request.resource.data.from == uid()
+          && isStr(request.resource.data.text, 500) && request.resource.data.text.size() > 0
+          && !request.resource.data.text.matches('.*([0-9٠-٩۰-۹][ ._/,()+-]*){7,}.*')
+        && !request.resource.data.text.lower().matches('.*(whats|واتس|telegram|تيليجرام|تليجرام|تلجرام|instagram|انستجرام|انستا|facebook|فيسبوك|messenger|ماسنجر|@|http|www\\.|wa\\.me|t\\.me).*')
+          && isStr(request.resource.data.createdAt, 40);
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---- invitations (guest links are public by slug; lists are private) ----
+    match /invitations/{slug} {
+      allow get: if resource == null || isAdmin() || (signedIn() && resource.data.ownerId == uid())
+        || (resource.data.get('paymentStatus', 'free') != 'pending'
+            && cardOwnerOk(resource.data));
+      allow list: if isAdmin() || (signedIn() && resource.data.ownerId == uid());
+      // The price is taken from the admin-controlled config, never from the client.
+      // A live groom/bride subscription (admin-stamped clientUntilMs) or the verified admin covers every design.
+      allow create: if signedIn() && request.resource.data.ownerId == uid() && request.resource.data.slug == slug
+        && premOk(request.resource.data.designId)
+        && request.resource.data.designPriceEgp == 0 && request.resource.data.paymentStatus == 'free'
+        && (isAdmin() || (hasProfile() && profile().get('clientUntilMs', 0) > request.time.toMillis()));
+      // Free period: only this account's own 2 days, only while the admin switch config/invitationTrial is on.
+      allow create: if signedIn() && request.resource.data.ownerId == uid() && request.resource.data.slug == slug
+        && premOk(request.resource.data.designId)
+        && request.resource.data.designPriceEgp == 0 && request.resource.data.paymentStatus == 'free'
+        && request.resource.data.get('trialCard', false) == true
+        && hasProfile() && profile().get('trialStartMs', 0) + 172800000 > request.time.toMillis()
+        && get(/databases/$(database)/documents/config/invitationTrial).data.get('enabled', false) == true;
+      allow create: if signedIn() && request.resource.data.ownerId == uid() && request.resource.data.slug == slug
+        && premOk(request.resource.data.designId)
+        && !request.resource.data.keys().hasAny(['trialCard'])
+        && request.resource.data.designPriceEgp > 0
+        && request.resource.data.designPriceEgp == get(/databases/$(database)/documents/config/invitationPricing).data.templatePrices[request.resource.data.designId]
+        && request.resource.data.paymentStatus == 'pending';
+      // Only the admin can mark a paid card as activated.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus'])
+        && request.resource.data.paymentStatus == 'paid';
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == uid());
+
+      // Voice/music for the guest page: base64 chunks, only the owner writes.
+      match /audio/{n} {
+        allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid())
+          || (get(/databases/$(database)/documents/invitations/$(slug)).data.get('paymentStatus', 'free') != 'pending' && invLive(slug));
+        allow create, update: if signedIn()
+          && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid()
+          && n in ['0','1','2','3']
+          && request.resource.data.keys().hasOnly(['i','total','mime','name','data'])
+          && request.resource.data.i is int && request.resource.data.total is int
+          && request.resource.data.mime is string && request.resource.data.mime.matches('^audio/.*')
+          && isStr(request.resource.data.name, 80)
+          && isStr(request.resource.data.data, 900000);
+        allow delete: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid());
+      }
+
+      // Wedding album (Premium): resized photos, public read (also after the subscription ends), owner writes.
+      match /album/{n} {
+        allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid())
+          || (get(/databases/$(database)/documents/invitations/$(slug)).data.get('paymentStatus', 'free') != 'pending' && invLive(slug));
+        allow create, update: if signedIn() && premiumLive()
+          && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid()
+          && (n.matches('^([0-9]|[1-4][0-9])$')
+            || (isAdmin() && n.matches('^[5-9][0-9]$'))
+            || (n.matches('^[5-9][0-9]$') && exists(/databases/$(database)/documents/invitations/$(slug)/prefs/albumExtra)
+                && get(/databases/$(database)/documents/invitations/$(slug)/prefs/albumExtra).data.get('approved', false) == true))
+          && request.resource.data.keys().hasOnly(['i','data','createdAt'])
+          && request.resource.data.i is int
+          && isStr(request.resource.data.data, 400000) && request.resource.data.data.matches('^data:image/.*')
+          && isStr(request.resource.data.createdAt, 40);
+        allow delete: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid());
+      }
+
+      // Guest-reminder opt-in (Premium): owner writes, owner/admin read.
+      match /prefs/{k} {
+        allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid());
+        allow create, update: if signedIn() && k == 'reminders'
+          && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid()
+          && request.resource.data.keys().hasOnly(['enabled','updatedAt'])
+          && request.resource.data.enabled is bool && isStr(request.resource.data.updatedAt, 40);
+        allow create, update: if isAdmin() && k == 'albumExtra';
+        allow create, update: if signedIn() && k == 'albumExtra'
+          && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid()
+          && request.resource.data.keys().hasOnly(['requested','requestedAt'])
+          && request.resource.data.requested == true && isStr(request.resource.data.requestedAt, 40)
+          && !(exists(/databases/$(database)/documents/invitations/$(slug)/prefs/albumExtra)
+               && resource.data.get('approved', false) == true);
+        allow delete: if false;
+      }
+
+      // Owner's private guest list (names + phones) used for the WhatsApp send buttons.
+      match /guests/{gid} {
+        allow read, delete: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid());
+        allow create, update: if signedIn()
+          && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid()
+          && request.resource.data.keys().hasOnly(['name','phone','sent','createdAt'])
+          && isStr(request.resource.data.name, 80) && request.resource.data.name.size() > 0
+          && isStr(request.resource.data.phone, 30)
+          && request.resource.data.sent is bool;
+      }
+
+      match /rsvps/{rid} {
+        allow read: if isAdmin()
+          || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid());
+        allow create: if exists(/databases/$(database)/documents/invitations/$(slug)) && invLive(slug)
+          && isStr(rid, 60)
+          && request.resource.data.id == rid && request.resource.data.invitationId == slug
+          && isStr(request.resource.data.createdAt, 40)
+          && request.resource.data.keys().hasOnly(['id','invitationId','guestName','guestPhone','response','companionsCount','congratulationMessage','createdAt'])
+          && isStr(request.resource.data.guestName, 120) && request.resource.data.guestName.size() > 0
+          && request.resource.data.response in ['attending','declined']
+          && request.resource.data.companionsCount is int && request.resource.data.companionsCount >= 1 && request.resource.data.companionsCount <= 20
+          && isStr(request.resource.data.congratulationMessage, 500)
+          && request.resource.data.guestPhone == '';
+        allow update: if false;
+        allow delete: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid());
+      }
+      match /rsvp_private/{rid} {
+        allow read: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid());
+        allow create: if exists(/databases/$(database)/documents/invitations/$(slug)) && invLive(slug)
+          && request.resource.data.keys().hasOnly(['guestPhone']) && isStr(request.resource.data.guestPhone, 30);
+        allow update: if false;
+        allow delete: if isAdmin() || (signedIn() && get(/databases/$(database)/documents/invitations/$(slug)).data.ownerId == uid());
+      }
+    }
+
+    match /{path=**}/galleryPending/{n} {
+      allow read: if isAdmin();
+    }
+
+    // ---- couple workspace ----
+    match /workspaces/{userId} {
+      allow read: if isAdmin() || (signedIn() && uid() == userId);
+      allow write: if signedIn() && uid() == userId;
+      allow delete: if isAdmin();
+      match /weddings/{wid} {
+        allow read: if isAdmin() || (signedIn() && uid() == userId);
+        allow write: if signedIn() && uid() == userId;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---- config + audit ----
+    // ---- phone push subscriptions (endpoint + public keys only; useless without the server's private key) ----
+    match /pushSubs/{pid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && (pid == uid() || (pid == 'admin' && isAdmin()))
+        && request.resource.data.keys().hasOnly(['subs','updatedAt'])
+        && request.resource.data.subs is list && request.resource.data.subs.size() <= 5;
+      allow delete: if isAdmin();
+    }
+
+    // ---- human support chat (Premium clients <-> admin). Premium gate is in the UI like other Premium features. ----
+    match /supportChats/{cid} {
+      allow read: if isAdmin() || (signedIn() && uid() == cid);
+      allow create: if signedIn() && uid() == cid && (premiumLive() || providerTopLive())
+        && request.resource.data.keys().hasOnly(['clientId','clientName','lastText','lastAt','unreadAdmin','unreadClient','senderTier'])
+        && isStr(request.resource.data.get('senderTier', ''), 20)
+        && request.resource.data.clientId == cid
+        && isStr(request.resource.data.clientName, 120) && isStr(request.resource.data.lastText, 300)
+        && request.resource.data.get('unreadAdmin', 0) is int && request.resource.data.get('unreadClient', 0) is int;
+      allow update: if isAdmin()
+        || (signedIn() && uid() == cid && resource.data.clientId == cid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientName','lastText','lastAt','unreadAdmin','unreadClient','senderTier'])
+            && isStr(request.resource.data.lastText, 300));
+      allow delete: if isAdmin();
+      match /messages/{mid} {
+        allow read: if isAdmin() || (signedIn() && uid() == cid);
+        allow create: if request.resource.data.keys().hasOnly(['senderId','senderRole','text','createdAt'])
+          && request.resource.data.senderId == uid()
+          && isStr(request.resource.data.text, 2000) && request.resource.data.text.size() > 0
+          && isStr(request.resource.data.createdAt, 40)
+          && ((isAdmin() && request.resource.data.senderRole == 'admin')
+              || (signedIn() && uid() == cid && (premiumLive() || providerTopLive()) && request.resource.data.senderRole == 'client'));
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---- subscription plans (public prices, admin edits) and requests ----
+    match /subscriptionPlans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /subscriptions/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == uid());
+      allow create: if signedIn() && request.resource.data.userId == uid()
+        && get(/databases/$(database)/documents/subscriptionPlans/$(request.resource.data.planId)).data.active == true
+        && (isAdmin() || (hasProfile() && (
+              (request.resource.data.planId.matches('^plan-combo[23]-.*')
+                 && profile().role in ['venue_owner','photographer','service_provider']
+                 && request.resource.data.tracks is list
+                 && request.resource.data.tracks.size() == (request.resource.data.planId.matches('^plan-combo3-.*') ? 3 : 2))
+              || request.resource.data.planId.matches(
+                   profile().role == 'venue_owner' ? '^plan-venue-.*'
+                   : (profile().role == 'photographer' ? '^plan-photo-.*'
+                   : (profile().role == 'service_provider' ? '^plan-provider-.*' : '^plan-client-.*'))))))
+        && request.resource.data.billingCycle in ['monthly','quarterly','annual']
+        && (!request.resource.data.planId.matches('^plan-client-.*') || request.resource.data.billingCycle == 'monthly')
+        && request.resource.data.audience == get(/databases/$(database)/documents/subscriptionPlans/$(request.resource.data.planId)).data.audience
+        && (!('tracks' in request.resource.data.keys()) || (request.resource.data.tracks is list && request.resource.data.tracks.hasOnly(['venue','photographer','services'])))
+        && request.resource.data.amountEgp == (
+             request.resource.data.billingCycle == 'annual'
+               ? get(/databases/$(database)/documents/subscriptionPlans/$(request.resource.data.planId)).data.annualPriceEgp
+               : (request.resource.data.billingCycle == 'quarterly'
+                   ? get(/databases/$(database)/documents/subscriptionPlans/$(request.resource.data.planId)).data.quarterlyPriceEgp
+                   : get(/databases/$(database)/documents/subscriptionPlans/$(request.resource.data.planId)).data.monthlyPriceEgp))
+        && (request.resource.data.status == 'pending'
+            || (request.resource.data.status == 'active' && request.resource.data.amountEgp == 0
+                && request.resource.data.planId == 'plan-client-free'));
+      allow update, delete: if isAdmin();
+    }
+
+    // ---- Dress / suit rental ----
+    match /rentalItems/{id} {
+      allow read: if resource.data.status == 'approved' || isAdmin() || (signedIn() && resource.data.ownerId == uid());
+      allow create: if signedIn() && request.resource.data.ownerId == uid()
+        && (roleIs('service_provider') || isAdmin())
+        && (isAdmin() || request.resource.data.status == 'pending')
+        && request.resource.data.keys().hasOnly(['id','ownerId','serviceId','kind','titleAr','descriptionAr','photos','status','createdAt'])
+        && request.resource.data.id == id
+        && request.resource.data.kind in ['dress','suit']
+        && isStr(request.resource.data.titleAr, 120) && request.resource.data.titleAr.size() > 0
+        && isStr(request.resource.data.descriptionAr, 1500) && isStr(request.resource.data.serviceId, 80)
+        && request.resource.data.photos is list && request.resource.data.photos.size() <= 20
+        && isStr(request.resource.data.createdAt, 40);
+      allow update: if isAdmin() || (signedIn() && resource.data.ownerId == uid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titleAr','descriptionAr','photos','status'])
+        && request.resource.data.status == 'pending'
+        && isStr(request.resource.data.titleAr, 120) && isStr(request.resource.data.descriptionAr, 1500)
+        && request.resource.data.photos is list && request.resource.data.photos.size() <= 20);
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerId == uid());
+    }
+    // One doc per item and day: its existence is the "not available" mark. It holds no personal data.
+    match /rentalDates/{id} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['itemId','date','rentalId'])
+        && id == request.resource.data.itemId + '_' + request.resource.data.date
+        && request.resource.data.date.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && getAfter(/databases/$(database)/documents/rentals/$(request.resource.data.rentalId)).data.customerId == uid()
+        && getAfter(/databases/$(database)/documents/rentals/$(request.resource.data.rentalId)).data.itemId == request.resource.data.itemId
+        && getAfter(/databases/$(database)/documents/rentals/$(request.resource.data.rentalId)).data.eventDate == request.resource.data.date;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    // Deposit bookings. The transfer proof lives here, so only the customer and the admin can read it.
+    match /rentals/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.customerId == uid());
+      allow create: if signedIn() && request.resource.data.customerId == uid()
+        && request.resource.data.keys().hasOnly(['id','customerId','customerName','customerPhone','itemId','itemTitle','providerName','kind','eventDate','depositEgp','status','proofImage','senderNumber','createdAt'])
+        && request.resource.data.id == id
+        && request.resource.data.status == 'pending_confirm'
+        && request.resource.data.depositEgp == 200
+        && request.resource.data.kind in ['dress','suit']
+        && request.resource.data.eventDate.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$')
+        && exists(/databases/$(database)/documents/rentalItems/$(request.resource.data.itemId))
+        && isStr(request.resource.data.proofImage, 700000) && request.resource.data.proofImage.size() > 100
+        && isStr(request.resource.data.senderNumber, 20) && isStr(request.resource.data.customerName, 100)
+        && isStr(request.resource.data.customerPhone, 20) && isStr(request.resource.data.itemTitle, 120)
+        && isStr(request.resource.data.providerName, 120) && isStr(request.resource.data.createdAt, 40);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Contact-button counter per listing: one number, no user data.
+    match /contactClicks/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerId == uid());
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['kind','targetId','ownerId','title','count'])
+        && request.resource.data.kind in ['venue','photographer','service']
+        && id == request.resource.data.kind + '_' + request.resource.data.targetId
+        && request.resource.data.count == 1
+        && isStr(request.resource.data.title, 120) && isStr(request.resource.data.ownerId, 80) && isStr(request.resource.data.targetId, 80);
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+        && request.resource.data.count == resource.data.count + 1;
+      allow delete: if isAdmin();
+    }
+
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /auditLogs/{id} {
+      allow read, create: if isAdmin();
+    }
+
+    // ---- referral codes + discount wheel: all state writes go through /api/referral (server-side seal); no direct client writes ----
+    match /referralAccounts/{userId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.resource.data.seal == 'velora-ref-seal-9c27d4e1a6f3';
+      allow delete: if false;
+    }
+    match /referralCodes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.seal == 'velora-ref-seal-9c27d4e1a6f3'
+        && request.resource.data.keys().hasOnly(['uid','createdAt','seal']);
+      allow update, delete: if false;
+    }
+    match /referrals/{userId} {
+      allow read: if isAdmin();
+      allow create: if signedIn() && request.resource.data.seal == 'velora-ref-seal-9c27d4e1a6f3';
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,176 @@
+/* Generated theme overrides. Default purple theme = no attribute. */
+html[data-theme="night"] [class~="bg-[#24172E]"]{background-color:#7A4BA6}
+html[data-theme="night"] [class~="bg-[#5B3278]"]{background-color:#EC74BC}
+html[data-theme="night"] [class~="bg-[#9A2D3C]"]{background-color:#FF8FA3}
+html[data-theme="night"] [class~="bg-[#EEF0F4]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#EEF8F1]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#EEF8F2]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#EFE5F8]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#F0E7F8]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#F3ECF9]"]{background-color:#251740}
+html[data-theme="night"] [class~="bg-[#F5F2F7]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#F8F3FC]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#FAF7FD]"]{background-color:#0D0715}
+html[data-theme="night"] [class~="bg-[#FBF1F5]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#FBF6EC]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#FDF1F2]"]{background-color:#3D1636}
+html[data-theme="night"] [class~="bg-[#FDF7EA]"]{background-color:#1E1230}
+html[data-theme="night"] [class~="bg-[#FFFFFF]"]{background-color:#170E24}
+html[data-theme="night"] [class~="border-[#24172E]"]{border-color:#F6ECFA}
+html[data-theme="night"] [class~="border-[#5B3278]"]{border-color:#EC74BC}
+html[data-theme="night"] [class~="border-[#BFE3CC]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#C5E6D2]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#C9B0E3]"]{border-color:#6A4690}
+html[data-theme="night"] [class~="border-[#D8C5EC]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#DECFF0]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#DFCEF0]"]{border-color:#4A2D69}
+html[data-theme="night"] [class~="border-[#DFCFF0]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#E2D2F2]"]{border-color:#4A2D69}
+html[data-theme="night"] [class~="border-[#E4DCEB]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#E8DCF3]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#EAC1C7]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#EAD6A5]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#EAE0F6]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#EBC9D8]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#EFE5F7]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#EFE5F8]"]{border-color:#1E1230}
+html[data-theme="night"] [class~="border-[#F0E7F8]"]{border-color:#1E1230}
+html[data-theme="night"] [class~="border-[#F2C9C6]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="border-[#F3CFD4]"]{border-color:#3B2455}
+html[data-theme="night"] [class~="focus:border-[#5B3278]"]:focus{border-color:#EC74BC}
+html[data-theme="night"] [class~="from-[#5B3278]"]{--tw-gradient-from:#EC74BC}
+html[data-theme="night"] [class~="from-[#FFFFFF]"]{--tw-gradient-from:#170E24}
+html[data-theme="night"] [class~="hover:bg-[#482461]"]:hover{background-color:#C8559F}
+html[data-theme="night"] [class~="hover:bg-[#5B3278]"]:hover{background-color:#EC74BC}
+html[data-theme="night"] [class~="hover:bg-[#E8DCF3]"]:hover{background-color:#3B2455}
+html[data-theme="night"] [class~="hover:bg-[#EAE0F6]"]:hover{background-color:#1E1230}
+html[data-theme="night"] [class~="hover:bg-[#F3ECF9]"]:hover{background-color:#251740}
+html[data-theme="night"] [class~="hover:bg-[#FAF7FD]"]:hover{background-color:#0D0715}
+html[data-theme="night"] [class~="hover:bg-[#FDF1F2]"]:hover{background-color:#3D1636}
+html[data-theme="night"] [class~="hover:border-[#5B3278]"]:hover{border-color:#EC74BC}
+html[data-theme="night"] [class~="hover:border-[#C9B0E3]"]:hover{border-color:#6A4690}
+html[data-theme="night"] [class~="hover:border-[#DFCEF0]"]:hover{border-color:#4A2D69}
+html[data-theme="night"] [class~="hover:text-[#24172E]"]:hover{color:#F6ECFA}
+html[data-theme="night"] [class~="hover:text-[#482461]"]:hover{color:#C8559F}
+html[data-theme="night"] [class~="hover:text-[#5B3278]"]:hover{color:#EC74BC}
+html[data-theme="night"] [class~="hover:text-[#9A2D3C]"]:hover{color:#FF8FA3}
+html[data-theme="night"] [class~="text-[#1F2430]"]{color:#EADCF3}
+html[data-theme="night"] [class~="text-[#24172E]"]{color:#F6ECFA}
+html[data-theme="night"] [class~="text-[#3B4252]"]{color:#EADCF3}
+html[data-theme="night"] [class~="text-[#3E2D4C]"]{color:#EADCF3}
+html[data-theme="night"] [class~="text-[#4A1230]"]{color:#EADCF3}
+html[data-theme="night"] [class~="text-[#4A2763]"]{color:#EADCF3}
+html[data-theme="night"] [class~="text-[#5B3278]"]{color:#EC74BC}
+html[data-theme="night"] [class~="text-[#5E4D6B]"]{color:#CDB9DA}
+html[data-theme="night"] [class~="text-[#6B5A78]"]{color:#C3AED2}
+html[data-theme="night"] [class~="text-[#7A6A88]"]{color:#AE98C0}
+html[data-theme="night"] [class~="text-[#7C678D]"]{color:#A892BD}
+html[data-theme="night"] [class~="text-[#8C799B]"]{color:#9C86B0}
+html[data-theme="night"] [class~="text-[#9A2D3C]"]{color:#FF8FA3}
+html[data-theme="night"] [class~="text-[#E8DCF3]"]{color:#3B2455}
+html[data-theme="night"] [class~="text-[#EFE5F8]"]{color:#1E1230}
+html[data-theme="night"] [class~="to-[#F3ECF9]"]{--tw-gradient-to:#251740}
+html[data-theme="night"] [class~="to-[#F7F1FC]"]{--tw-gradient-to:#1E1230}
+html[data-theme="night"] [class~="to-[#FAF7FD]"]{--tw-gradient-to:#0D0715}
+html[data-theme="night"] [class~="via-[#DDE1E8]"]{--tw-gradient-stops:var(--tw-gradient-from),#1E1230,var(--tw-gradient-to,rgba(255,255,255,0))}
+html[data-theme="night"] [class~="via-[#FAF7FD]"]{--tw-gradient-stops:var(--tw-gradient-from),#0D0715,var(--tw-gradient-to,rgba(255,255,255,0))}
+html[data-theme="night"] body{background-color:#0D0715}
+html[data-theme="night"] .velora-card{border-color:#3B2455}
+html[data-theme="night"] [class~="from-white"]{--tw-gradient-from:#170E24}
+html[data-theme="night"] [class~="to-white"]{--tw-gradient-to:#170E24}
+html[data-theme="night"] [class~="bg-white"]{background-color:#170E24}
+html[data-theme="night"] [class~="bg-white/95"]{background-color:rgba(23,14,36,0.95)}
+html[data-theme="night"] [class~="bg-white/90"]{background-color:rgba(23,14,36,0.9)}
+html[data-theme="night"] [class~="bg-white/70"]{background-color:rgba(23,14,36,0.7)}
+html[data-theme="night"] [class~="bg-white/55"]{background-color:rgba(23,14,36,0.55)}
+html[data-theme="night"] [class~="bg-white/35"]{background-color:rgba(23,14,36,0.35)}
+html[data-theme="night"] .velora-card{background:rgba(26,15,42,.9);border-color:rgba(236,116,188,.18);box-shadow:0 6px 14px -10px rgba(236,116,188,.4),inset 0 1px 0 rgba(255,255,255,.05)}
+html[data-theme="night"] .velora-glass{background:rgba(13,7,21,.78);border-bottom-color:#3B2455}
+html[data-theme="night"] .velora-tint{background:#251740}
+html[data-theme="night"] input,html[data-theme="night"] select,html[data-theme="night"] textarea{color-scheme:dark}
+html[data-theme="night"] ::placeholder{color:#9C86B0}
+html[data-theme="night"] .velora-petal-a{fill:#F08CC8}
+html[data-theme="night"] .velora-petal-b{fill:#B77BE0}
+
+/* ---- Dark theme: glow background + glass ---- */
+html[data-theme="night"] body{background:#0D0715}
+html[data-theme="night"] .velora-glass{background:rgba(13,7,21,.94)}
+
+/* ---- Journey hero (dark theme only) ---- */
+.velora-journey-dark{display:none}
+html[data-theme="night"] .velora-journey-light{display:none}
+html[data-theme="night"] .velora-journey-dark{display:block;color:#F6ECFA}
+html[data-theme="night"] .velora-hero-default{display:none}
+.velora-journey-bg{position:absolute;inset:0;background:radial-gradient(60% 45% at 80% 20%,rgba(236,116,188,.28),transparent 70%),radial-gradient(50% 40% at 10% 80%,rgba(130,90,230,.25),transparent 70%),linear-gradient(180deg,#0A0512,#120A1E);}
+.velora-journey-bg::after{content:"";position:absolute;inset:0;background-image:radial-gradient(1.5px 1.5px at 12% 18%,rgba(255,255,255,.8),transparent),radial-gradient(1px 1px at 38% 8%,rgba(255,255,255,.6),transparent),radial-gradient(1.5px 1.5px at 66% 14%,rgba(255,220,240,.8),transparent),radial-gradient(1px 1px at 88% 30%,rgba(255,255,255,.6),transparent),radial-gradient(1px 1px at 24% 52%,rgba(255,255,255,.5),transparent),radial-gradient(1.5px 1.5px at 92% 66%,rgba(255,220,240,.7),transparent),radial-gradient(1px 1px at 8% 84%,rgba(255,255,255,.5),transparent)}
+.velora-journey-pill{display:inline-block;padding:.4rem .9rem;border-radius:999px;font-size:.75rem;font-weight:600;color:#F8CBE5;border:1px solid rgba(236,116,188,.4);background:rgba(236,116,188,.08);box-shadow:0 0 18px -6px rgba(236,116,188,.6)}
+.velora-journey-title{font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;line-height:1.25;color:#fff}
+.velora-journey-brand{font-family:"Cormorant Garamond",Georgia,serif;background:linear-gradient(90deg,#F9A8D4,#C9A7F5);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.velora-journey-sub{color:#F4B6DB}
+.velora-journey-text{color:#CDB9DA;line-height:1.9}
+.velora-journey-cta{display:inline-flex;align-items:center;gap:.5rem;padding:.8rem 1.6rem;border-radius:999px;font-weight:700;font-size:.9rem;color:#2A0F24;background:linear-gradient(90deg,#F9A8D4,#EC74BC);box-shadow:0 10px 30px -8px rgba(236,116,188,.7)}
+.velora-journey-ghost{padding:.8rem 1.3rem;border-radius:999px;font-weight:600;font-size:.85rem;color:#F6ECFA;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.04)}
+.velora-journey-card{position:absolute;display:flex;align-items:center;gap:.75rem;padding:.6rem;min-height:108px;border-radius:1.1rem;border:1px solid rgba(249,168,212,.28);background:linear-gradient(135deg,rgba(255,255,255,.1),rgba(255,255,255,.03));box-shadow:0 8px 16px -12px rgba(236,116,188,.55);background-color:rgba(28,17,46,.9)}
+.velora-journey-card:active{transform:scale(.98)}
+.velora-journey-card-title{color:#fff}
+.velora-journey-card-hint{color:#CDB9DA}
+.velora-journey-num{color:#F9A8D4;font-weight:800}
+.velora-journey-node{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:#2A0F24;background:linear-gradient(135deg,#F9A8D4,#EC74BC);box-shadow:0 0 0 4px rgba(236,116,188,.22),0 0 8px rgba(236,116,188,.6)}
+@media (prefers-reduced-motion:reduce){.velora-journey-flow{animation:none}}
+
+html[data-theme="night"] .velora-journey-ask{color:#fff;font-weight:800;font-size:1.05rem}
+html[data-theme="night"] .velora-journey-chip{padding:.5rem 1.1rem;border-radius:999px;border:1px solid rgba(236,116,188,.35);background:rgba(255,255,255,.04);color:#E9DDF5;font-size:.85rem;font-weight:700;transition:all .2s}
+html[data-theme="night"] .velora-journey-chip.is-on{background:linear-gradient(135deg,#F9A8D4,#EC74BC);color:#2A0F26;border-color:transparent;box-shadow:0 0 18px rgba(236,116,188,.45)}
+
+/* Light theme journey: violet and white glass, same brand colors as the light design */
+.velora-journey-light{color:#24172E;background:linear-gradient(180deg,#FAF7FD,#F3ECF9);border-top:1px solid #E8DCF3;border-bottom:1px solid #E8DCF3}
+.velora-journey-light .velora-journey-bg{background:radial-gradient(60% 40% at 85% 15%,rgba(91,50,120,.10),transparent 70%),radial-gradient(50% 40% at 10% 85%,rgba(197,162,93,.12),transparent 70%)}
+.velora-journey-light .velora-journey-bg::after{display:none}
+.velora-journey-light .velora-journey-pill{color:#5B3278;border-color:#D8C5EC;background:#fff;box-shadow:none}
+.velora-journey-light .velora-journey-title{color:#24172E}
+.velora-journey-light .velora-journey-text{color:#5E4D6B}
+.velora-journey-light .velora-journey-card{border-color:#E2D2F2;background:rgba(255,255,255,.85);box-shadow:0 6px 14px -10px rgba(91,50,120,.45)}
+.velora-journey-light .velora-journey-card-title{color:#24172E}
+.velora-journey-light .velora-journey-card-hint{color:#5E4D6B}
+.velora-journey-light .velora-journey-num{color:#5B3278}
+.velora-journey-light .velora-journey-node{color:#fff;background:linear-gradient(135deg,#7A4BA6,#5B3278);box-shadow:0 0 0 5px rgba(91,50,120,.15),0 6px 16px rgba(91,50,120,.35)}
+.velora-journey-light .velora-journey-flow{stroke:#9B6BE3}
+.velora-journey-light .velora-journey-glow{stroke:#C9B0E3}
+
+/* Performance: no live blur on phones (GPU heavy); keep the look with a slightly denser tint */
+@media (max-width:767px){
+  html[data-theme="night"] .velora-card{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(26,15,42,.88)}
+  html[data-theme="night"] .velora-glass{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .velora-journey-card{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(135deg,rgba(40,26,62,.92),rgba(24,14,40,.92))}
+  .velora-journey-light .velora-journey-card{background:rgba(255,255,255,.96)}
+}
+
+/* Journey runners: groom and bride, transform/offset only, paused off-screen */
+.vj-runners{position:absolute;inset:0;pointer-events:none;z-index:6}
+.vj-runner{position:absolute;left:0;top:0;offset-rotate:0deg;offset-distance:0%;margin:-40px 0 0 -13px;animation:vj-run var(--vj-dur,16s) linear infinite backwards;will-change:offset-distance}
+@keyframes vj-run{from{offset-distance:0%}to{offset-distance:100%}}
+.vj-runner{margin:-92px 0 0 -46px}
+.vj-bob{display:block;overflow:visible;animation:vj-bob .9s ease-in-out infinite alternate}
+@keyframes vj-bob{from{transform:translateY(0) rotate(-1.2deg)}to{transform:translateY(-3px) rotate(1.2deg)}}
+.vj-limb,.vj-veil,.vj-skirt{transform-box:fill-box}
+.vj-leg-a{transform-origin:50% 0;animation:vj-leg .9s ease-in-out infinite alternate}
+.vj-leg-b{transform-origin:50% 0;animation:vj-leg .9s ease-in-out infinite alternate-reverse}
+@keyframes vj-leg{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.vj-arm-b{transform-origin:100% 0;animation:vj-armb .9s ease-in-out infinite alternate}
+@keyframes vj-armb{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.vj-veil{transform-origin:0% 0;animation:vj-veil 1.6s ease-in-out infinite alternate}
+@keyframes vj-veil{from{transform:skewX(-5deg) scaleX(.96)}to{transform:skewX(6deg) scaleX(1.06)}}
+.vj-skirt{transform-origin:50% 0;animation:vj-skirt .9s ease-in-out infinite alternate}
+@keyframes vj-skirt{from{transform:scaleX(.97)}to{transform:scaleX(1.04)}}
+.vj-heart{position:absolute;margin:0 0 0 -8px;font-size:18px;line-height:1;color:#EC74BC;opacity:0;animation:vj-heart var(--vj-dur,16s) ease-out infinite backwards;text-shadow:0 0 8px rgba(236,116,188,.6)}
+@keyframes vj-heart{0%{opacity:0;transform:translateY(8px) scale(.3)}2.5%{opacity:1;transform:translateY(0) scale(1.15)}7%{opacity:0;transform:translateY(-22px) scale(1)}100%{opacity:0;transform:translateY(-22px)}}
+.vj-stage:not([data-run="1"]) .vj-runner,.vj-stage:not([data-run="1"]) .vj-runner *,.vj-stage:not([data-run="1"]) .vj-heart{animation-play-state:paused}
+.velora-journey-light .vj-heart{color:#5B3278;text-shadow:none}
+@media (prefers-reduced-motion:reduce){.vj-runners{display:none}}
+
+/* Performance: no live blur anywhere on phones, fewer falling petals, cheaper journey layers */
+@media (max-width:767px){
+  [class*="backdrop-blur"]{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+  .animate-petal-fall:nth-child(n+4){display:none}
+  .velora-journey-glow{display:none}
+}
