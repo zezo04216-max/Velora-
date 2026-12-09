@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MapPin, Users, Sparkles, Tag, X, Send } from 'lucide-react';
-import { GUIDE_CATEGORIES, guideCardsFor, type GuideCard, type GuideCategory } from '../content/guideData';
+import { GUIDE_CATEGORIES, guideCardsFor, guideSectionFor, type GuideCard, type GuideCategory } from '../content/guideData';
 import { apiFetch } from '../utils/api';
 import { EGYPT_GOVERNORATES } from '../utils/veloraLogic';
 import type { CustomerRequestRecord, UserProfile, UserRole } from '../types/velora';
@@ -64,7 +64,7 @@ export const GuideView: React.FC<GuideViewProps> = ({ initialCategory, user, onR
     setSubmitting(true);
     setMsg('');
     const payload = {
-      requestSection: (category === 'photographers' ? 'photographer' : 'service') as 'photographer' | 'service',
+      requestSection: guideSectionFor(category),
       titleAr: `طلب عرض ${catLabel} — ${active.type} في ${active.area}`,
       eventDate,
       city,

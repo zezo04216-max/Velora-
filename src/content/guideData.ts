@@ -48,6 +48,31 @@ export const GUIDE_CATEGORIES: Array<{ id: GuideCategory; label: string; route: 
   { id: 'extras', label: 'خدمات إضافية', route: '/guide/extras' },
 ];
 
+/**
+ * Which request section a guide card belongs to. One table for every category, so a new
+ * category cannot silently fall into the wrong section.
+ */
+export const GUIDE_SECTIONS: Record<GuideCategory, 'venue' | 'photographer' | 'service'> = {
+  halls: 'venue',
+  photographers: 'photographer',
+  dresses: 'service',
+  suits: 'service',
+  kosha: 'service',
+  makeup: 'service',
+  hair: 'service',
+  cars: 'service',
+  session_location: 'service',
+  decor: 'service',
+  flowers: 'service',
+  planning: 'service',
+  music: 'service',
+  catering: 'service',
+  barber: 'service',
+  extras: 'service',
+};
+
+export const guideSectionFor = (c: GuideCategory): 'venue' | 'photographer' | 'service' => GUIDE_SECTIONS[c] || 'service';
+
 export const GUIDE_CARDS: GuideCard[] = [
   { id: 'hair-01', category: 'hair', image: '/guide/hair-01.jpg', type: 'كوافير عرائس', area: 'المقطم', style: 'بوهيمي', capacity: 'بيستقبل عروستين في نفس الوقت', price: 'من 3,500 ج.م لـ 6,000 ج.م' },
   { id: 'hair-02', category: 'hair', image: '/guide/hair-02.jpg', type: 'كوافير عرائس', area: 'الرحاب', style: 'ناعم', capacity: 'جلسة عروسة واحدة في اليوم', price: 'من 5,500 ج.م لـ 8,000 ج.م' },
