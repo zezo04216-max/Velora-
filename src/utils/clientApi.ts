@@ -31,6 +31,7 @@ import {
   deleteField,
   where,
   writeBatch,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import {
@@ -1150,6 +1151,59 @@ route('POST', '/api/requests', async ({ body: b }) => {
     bodyAr: `أضاف "${user.name}" طلبًا جديدًا في قسم ${section === 'venue' ? 'القاعات' : section === 'photographer' ? 'المصورين' : 'الخدمات'}.`,
     kind: 'system',
   });
+  return { request: rec };
+});
+
+// ----- guest requests (no account): same collection and record shape, plus a guest marker -----
+route('POST', '/api/requests/guest', async ({ body: b }) => {
+  const { db: d } = requireDb();
+  const name = str(b.guestName).trim();
+  const phone = str(b.guestPhone).replace(/[^0-9]/g, '');
+  const section = str(b.requestSection) as TargetEntityType;
+  if (name.length < 3) fail('يرجى إدخال الاسم بالكامل.');
+  if (!/^01[0-9]{9}$/.test(phone)) fail('يرجى إدخال رقم موبايل مصري صحيح (01xxxxxxxxx).');
+  if (!['venue', 'photographer', 'service'].includes(section)) fail('يرجى تحديد قسم الطلب الصحيح.');
+  if (!str(b.eventDate)) fail('يرجى إدخال تاريخ المناسبة.');
+
+  const HOUR = 3600000;
+  const guardRef = doc(d, 'requestGuards', phone);
+  const guardSnap = await getDoc(guardRef).catch(() => null);
+  const nowMs = Date.now();
+  const prev = guardSnap && guardSnap.exists() ? (guardSnap.data() as { count?: number; windowStartMs?: number; windowStart?: unknown }) : null;
+  const inWindow = !!prev && typeof prev.windowStartMs === 'number' && nowMs - prev.windowStartMs < HOUR;
+  if (inWindow && (prev!.count || 0) >= 3) {
+    fail('تم إرسال الحد الأقصى من الطلبات من الرقم ده خلال آخر ساعة. جرّب بعد شوية.');
+  }
+
+  const id = newId('req');
+  const rec: CustomerRequestRecord = clean({
+    id,
+    guest: true,
+    clientId: 'guest',
+    clientName: name,
+    clientPhone: '',
+    requestSection: section,
+    titleAr: str(b.titleAr),
+    eventDate: str(b.eventDate),
+    city: str(b.city, 'القاهرة'),
+    area: str(b.area),
+    guestsCount: Math.max(0, num(b.guestsCount, 0)),
+    budgetEgp: Math.max(0, num(b.budgetEgp, 0)),
+    preferredType: str(b.preferredType),
+    requestedServices: strArr(b.requestedServices, []),
+    notesAr: str(b.notesAr),
+    guideCardId: str(b.guideCardId),
+    status: 'open',
+    createdAt: nowIso(),
+  });
+
+  const batch = writeBatch(d);
+  batch.set(doc(d, 'requests', id), rec);
+  batch.set(doc(d, 'requests', id, 'private', 'contact'), { clientId: 'guest', phone });
+  batch.set(guardRef, inWindow
+    ? { count: (prev!.count || 0) + 1, windowStartMs: prev!.windowStartMs, windowStart: prev!.windowStart }
+    : { count: 1, windowStartMs: nowMs, windowStart: serverTimestamp() });
+  await batch.commit();
   return { request: rec };
 });
 

@@ -30,6 +30,8 @@ export const GuideView: React.FC<GuideViewProps> = ({ initialCategory, user, onR
   const [guests, setGuests] = useState('');
   const [budget, setBudget] = useState('');
   const [notes, setNotes] = useState('');
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
   const [done, setDone] = useState(false);
@@ -51,10 +53,6 @@ export const GuideView: React.FC<GuideViewProps> = ({ initialCategory, user, onR
   }, [category]);
 
   const openCard = (card: GuideCard) => {
-    if (!user) {
-      onRequireAuth('client');
-      return;
-    }
     setActive(card);
     setMsg('');
     setDone(false);
@@ -65,22 +63,29 @@ export const GuideView: React.FC<GuideViewProps> = ({ initialCategory, user, onR
     if (!active) return;
     setSubmitting(true);
     setMsg('');
+    const payload = {
+      requestSection: (category === 'photographers' ? 'photographer' : 'service') as 'photographer' | 'service',
+      titleAr: `طلب عرض ${catLabel} — ${active.type} في ${active.area}`,
+      eventDate,
+      city,
+      area: active.area,
+      guestsCount: Number(guests) || 0,
+      budgetEgp: Number(budget) || 0,
+      preferredType: active.type,
+      requestedServices: [active.type, active.style],
+      notesAr: notes,
+      guideCardId: active.id,
+    };
     try {
-      const res = await apiFetch<{ request: CustomerRequestRecord }>('/api/requests', {
-        method: 'POST',
-        body: JSON.stringify({
-          requestSection: category === 'photographers' ? 'photographer' : 'service',
-          titleAr: `طلب عرض ${catLabel} — ${active.type} في ${active.area}`,
-          eventDate,
-          city,
-          area: active.area,
-          guestsCount: Number(guests) || 0,
-          budgetEgp: Number(budget) || 0,
-          preferredType: active.type,
-          requestedServices: [active.type, active.style],
-          notesAr: notes,
-        }),
-      });
+      const res = user
+        ? await apiFetch<{ request: CustomerRequestRecord }>('/api/requests', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          })
+        : await apiFetch<{ request: CustomerRequestRecord }>('/api/requests/guest', {
+            method: 'POST',
+            body: JSON.stringify({ ...payload, guestName, guestPhone }),
+          });
       onRequestCreated(res.request);
       setDone(true);
       setMsg('تم إرسال الطلب، وفريق VÉLORA هيتواصل معاك بالعروض.');
@@ -88,6 +93,8 @@ export const GuideView: React.FC<GuideViewProps> = ({ initialCategory, user, onR
       setGuests('');
       setBudget('');
       setNotes('');
+      setGuestName('');
+      setGuestPhone('');
     } catch (err) {
       setMsg(err instanceof Error ? err.message : 'تعذر إرسال الطلب.');
     } finally {
@@ -183,6 +190,35 @@ export const GuideView: React.FC<GuideViewProps> = ({ initialCategory, user, onR
               </button>
             </div>
             <form onSubmit={submit} className="space-y-3">
+              {!user && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#5E4D6B] mb-1">الاسم</label>
+                    <input
+                      required
+                      type="text"
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      placeholder="اسمك بالكامل"
+                      className="w-full px-3 py-2.5 rounded-xl border border-[#E8DCF3] bg-[#FAF7FD] text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#5E4D6B] mb-1">رقم الموبايل</label>
+                    <input
+                      required
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="01[0-9]{9}"
+                      maxLength={11}
+                      value={guestPhone}
+                      onChange={(e) => setGuestPhone(e.target.value.replace(/[^0-9]/g, ''))}
+                      placeholder="01xxxxxxxxx"
+                      className="w-full px-3 py-2.5 rounded-xl border border-[#E8DCF3] bg-[#FAF7FD] text-sm tabular-nums"
+                    />
+                  </div>
+                </>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-[#5E4D6B] mb-1">تاريخ المناسبة</label>
                 <input

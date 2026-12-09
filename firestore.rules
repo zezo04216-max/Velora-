@@ -223,15 +223,64 @@ service cloud.firestore {
     }
 
     // ---- customer requests (only signed-in providers and admin see all; clients see their own) ----
+    // Guest (no account) request from the public guide: same record shape plus a guest marker.
+    function guestContactAfter(id) { return getAfter(/databases/$(database)/documents/requests/$(id)/private/contact).data; }
+    function guestRequestOk() {
+      return request.resource.data.get('guest', false) == true
+        && request.resource.data.clientId == 'guest'
+        && request.resource.data.status == 'open'
+        && request.resource.data.clientName is string && request.resource.data.clientName.size() >= 3
+        && request.resource.data.titleAr is string && request.resource.data.titleAr.size() >= 5
+        && request.resource.data.eventDate is string
+        && request.resource.data.requestSection in ['venue','photographer','service'];
+    }
+    // Per-phone hourly cap: the guard doc must be incremented in the same commit as the request.
+    function guestQuotaOk(phone) {
+      let p = /databases/$(database)/documents/requestGuards/$(phone);
+      return (exists(p)
+          && get(p).data.count < 3
+          && get(p).data.windowStart + duration.value(60, 'm') > request.time
+          && getAfter(p).data.count == get(p).data.count + 1
+          && getAfter(p).data.windowStart == get(p).data.windowStart)
+        || (!exists(p)
+          && getAfter(p).data.count == 1
+          && getAfter(p).data.windowStart == request.time);
+    }
+    // Per-phone counter for guest requests: one phone can send at most 3 per rolling hour.
+    match /requestGuards/{phone} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['count','windowStart','windowStartMs'])
+        && request.resource.data.count == 1
+        && request.resource.data.windowStart == request.time;
+      allow update: if request.resource.data.keys().hasOnly(['count','windowStart','windowStartMs'])
+        && ((request.resource.data.count == resource.data.count + 1
+              && request.resource.data.count <= 3
+              && request.resource.data.windowStart == resource.data.windowStart
+              && resource.data.windowStart + duration.value(60, 'm') > request.time)
+            || (request.resource.data.count == 1
+              && request.resource.data.windowStart == request.time
+              && resource.data.windowStart + duration.value(60, 'm') <= request.time));
+      allow delete: if false;
+    }
+
     match /requests/{id} {
       allow read: if isAdmin() || (signedIn() && resource.data.clientId == uid())
         || (signedIn() && hasProfile() && profile().role in ['venue_owner','photographer','service_provider']);
-      allow create: if signedIn() && request.resource.data.clientId == uid() && request.resource.data.status == 'open';
+      allow create: if (signedIn() && request.resource.data.clientId == uid() && request.resource.data.status == 'open')
+        || (guestRequestOk()
+            && guestContactAfter(id).phone is string
+            && guestContactAfter(id).phone.matches('^01[0-9]{9}$')
+            && guestQuotaOk(guestContactAfter(id).phone));
       allow update, delete: if isAdmin();
       match /private/{docId} {
         allow read: if isAdmin() || (signedIn() && resource.data.clientId == uid());
-        allow create: if signedIn() && request.resource.data.clientId == uid()
-          && get(/databases/$(database)/documents/requests/$(id)).data.clientId == uid();
+        allow create: if (signedIn() && request.resource.data.clientId == uid()
+            && get(/databases/$(database)/documents/requests/$(id)).data.clientId == uid())
+          || (request.resource.data.clientId == 'guest'
+            && docId == 'contact'
+            && request.resource.data.phone is string
+            && request.resource.data.phone.matches('^01[0-9]{9}$')
+            && getAfter(/databases/$(database)/documents/requests/$(id)).data.get('guest', false) == true);
         allow update, delete: if isAdmin();
       }
       // Provider offers/replies to a customer request. Doc id = provider uid (one reply each).

@@ -225,6 +225,10 @@ export interface CustomerRequestRecord {
   notesAr: string;
   status: 'open' | 'matched' | 'closed';
   createdAt: string;
+  /** True for a request sent from the public guide without an account. */
+  guest?: boolean;
+  /** Guide card the guest request came from. */
+  guideCardId?: string;
 }
 
 export interface RequestReplyRecord {
