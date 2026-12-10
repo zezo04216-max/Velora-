@@ -7,6 +7,7 @@ import { TrialNoticeModal, noticeSeen, markNotice } from './TrialNoticeModal';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
   Mail,
@@ -342,9 +343,9 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
             </div>
             {note && <TrialNoticeModal tier={note.tier} feature={note.feature} onClose={() => { const t = note.then; setNote(null); t?.(); }} />}
             <div data-testid="premium-designs" className="rounded-2xl border border-[#C5A25D]/50 bg-gradient-to-b from-[#2A1740] to-[#160C24] p-3.5 space-y-3">
-              <button type="button" onClick={() => setPremOpen((o) => !o)} className="w-full flex items-center justify-between gap-2 text-right">
+              <button type="button" onClick={() => setPremOpen((o) => !o)} aria-expanded={premOpen} className="w-full flex items-center justify-between gap-2 text-right">
                 <span className="font-display text-base font-bold text-[#EAD4A0]">✦ تصاميم باقة بريميوم</span>
-                <span className="text-xs font-bold text-[#C5A25D]">{premOpen ? 'إخفاء' : 'عرض'}</span>
+                <ChevronDown className={`w-4 h-4 shrink-0 text-[#C5A25D] transition-transform ${premOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
               </button>
               {premOpen && (
                 <div className="flex gap-2 overflow-x-auto snap-x pb-1">
