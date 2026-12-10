@@ -867,11 +867,11 @@ const InvitationCardRendererInner: React.FC<InvitationCardRendererProps> = ({ in
 /* ───────────── miniature (design picker / lists) ───────────── */
 
 const THUMB_SAMPLE: Omit<InvitationData, 'designId' | 'designPriceEgp'> = {
-  groomName: 'محمد',
-  brideName: 'منة',
+  groomName: 'اسم العريس',
+  brideName: 'اسم العروسة',
   weddingDate: '2027-06-18',
   weddingTime: '20:00',
-  venueName: 'قاعة الأوركيد',
+  venueName: 'اسم القاعة',
   mapUrl: '',
   invitationText: 'يسعدنا حضوركم ومشاركتكم أجمل لحظاتنا',
   couplePhoto: '',

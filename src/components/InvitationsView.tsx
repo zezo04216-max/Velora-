@@ -9,6 +9,7 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Lock,
   ExternalLink,
   Mail,
   MessageSquareHeart,
@@ -62,17 +63,17 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
 }) => {
   const [designId, setDesignId] = useState<InvitationDesignId>('blushpeony');
   const [replayKey, setReplayKey] = useState(0);
-  const [groomName, setGroomName] = useState('محمد');
-  const [brideName, setBrideName] = useState('منه');
+  const [groomName, setGroomName] = useState('');
+  const [brideName, setBrideName] = useState('');
   const [weddingDate, setWeddingDate] = useState(() => new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10));
   const [weddingTime, setWeddingTime] = useState('19:25');
-  const [venueName, setVenueName] = useState('قصر الأوركيد الملكي — التجمع الخامس');
-  const [mapUrl, setMapUrl] = useState('https://maps.google.com/?q=30.0255,31.4847');
+  const [venueName, setVenueName] = useState('');
+  const [mapUrl, setMapUrl] = useState('');
   const [invitationText, setInvitationText] = useState(
     'يسعدنا حضوركم ومشاركتكم أجمل لحظاتنا في ليلة العمر.'
   );
   const [couplePhoto, setCouplePhoto] = useState('');
-  const [contactPhone, setContactPhone] = useState(user?.phone || '+20 101 234 5678');
+  const [contactPhone, setContactPhone] = useState(user?.phone || '');
 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -369,7 +370,7 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
                       >
                         <div className="flex justify-center"><InvitationCardThumb designId={id} priceEgp={1} width={narrow ? 80 : 100} height={narrow ? 100 : 125} /></div>
                         <div className="h-9 flex items-center justify-center text-xs font-bold text-[#F4E9F7] text-center leading-tight overflow-hidden">{d.labelAr}</div>
-                        <div className="text-center text-[11px] font-bold text-[#EAD4A0]">{hasCards || trialActive ? (trialActive && !hasCards ? 'مفتوحة في التجربة' : 'متاحة لباقتك') : '🔒 باقة بريميوم · 1000 ج.م'}</div>
+                        <div className="text-center text-[11px] font-bold text-[#EAD4A0]">{hasCards || trialActive ? (trialActive && !hasCards ? 'مفتوحة في التجربة' : 'متاحة لباقتك') : (<span className="inline-flex items-center justify-center gap-1"><Lock className="w-3 h-3 shrink-0" aria-hidden="true" /> باقة بريميوم · 1000 ج.م</span>)}</div>
                       </button>
                     );
                   })}
@@ -391,6 +392,7 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
                 required
                 value={groomName}
                 onChange={(e) => setGroomName(e.target.value)}
+                placeholder="اسم العريس"
                 className="w-full px-3 py-2.5 rounded-xl border border-[#E8DCF3] bg-[#FAF7FD] text-sm"
               />
             </div>
@@ -400,6 +402,7 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
                 required
                 value={brideName}
                 onChange={(e) => setBrideName(e.target.value)}
+                placeholder="اسم العروسة"
                 className="w-full px-3 py-2.5 rounded-xl border border-[#E8DCF3] bg-[#FAF7FD] text-sm"
               />
             </div>
@@ -431,6 +434,7 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
               required
               value={venueName}
               onChange={(e) => setVenueName(e.target.value)}
+              placeholder="اسم القاعة أو المكان"
               className="w-full px-3 py-2.5 rounded-xl border border-[#E8DCF3] bg-[#FAF7FD] text-sm"
             />
           </div>
@@ -440,6 +444,7 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
             <input
               value={mapUrl}
               onChange={(e) => setMapUrl(e.target.value)}
+              placeholder="https://maps.google.com/..."
               className="w-full px-3 py-2.5 rounded-xl border border-[#E8DCF3] bg-[#FAF7FD] text-xs"
             />
           </div>
@@ -539,8 +544,8 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
             invitation={{
               designId,
               designPriceEgp: 1,
-              groomName,
-              brideName,
+              groomName: groomName || 'اسم العريس',
+              brideName: brideName || 'اسم العروسة',
               weddingDate,
               weddingTime,
               venueName,
@@ -737,7 +742,7 @@ export const InvitationsView: React.FC<InvitationsViewProps> = ({
                     <span>{hasPremium ? 'رسائل التهنئة' : 'رسائل التهنئة (بريميوم)'}</span>
                   </div>
                   <p className="font-display text-2xl font-bold text-[#24172E] mt-1 tabular-nums">
-                    {hasPremium ? stats?.messagesCount || 0 : '🔒'}
+                    {hasPremium ? stats?.messagesCount || 0 : <Lock className="w-5 h-5 text-[#C5A25D]" aria-hidden="true" />}
                   </p>
                 </div>
               </div>
