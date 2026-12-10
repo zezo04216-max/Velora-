@@ -361,9 +361,12 @@ export const StandaloneInvitationView: React.FC<StandaloneInvitationViewProps> =
                       clipPath: 'polygon(0 100%, 50% 10%, 100% 100%)',
                     }}
                   >
-                    <div className="text-center space-y-0.5 max-w-[85%]" style={{ textShadow: `0 1px 8px ${look.bg}, 0 0 2px ${look.bg}` }}>
-                      <p className="text-[11px] font-semibold truncate tabular-nums" style={{ color: look.accent }}>
-                        {invitation.weddingDate} · {invitation.venueName}
+                    <div className="text-center space-y-0.5 max-w-[92%]" style={{ textShadow: `0 1px 8px ${look.bg}, 0 0 2px ${look.bg}` }}>
+                      <p className="text-[11px] font-semibold tabular-nums leading-snug px-1" style={{ color: look.accent }}>
+                        {invitation.weddingDate}
+                      </p>
+                      <p className="text-[11px] font-semibold leading-snug px-1" style={{ color: look.accent }}>
+                        {invitation.venueName}
                       </p>
                       <p className="text-[10px] tracking-[0.18em]" style={{ color: look.body }}>
                         تفضلوا بفتح الظرف
