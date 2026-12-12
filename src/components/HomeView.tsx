@@ -443,7 +443,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               className="text-base sm:text-lg text-[#5E4D6B] leading-relaxed max-w-xl"
             >
               منصة فاخرة تجمع لك أرقى قاعات الأفراح، أشهر المصورين، و14 فئة من خدمات الزفاف مع
-              نظام حجز ذكي يمنع تعارض التواريخ ودعوات إلكترونية تفاعلية بـ 11 تصميمًا مختلفًا.
+              تقويم يوضح التواريخ المحجوزة قبل ما ترسل طلبك، ودعوات إلكترونية تفاعلية بـ 11 تصميمًا مختلفًا.
             </motion.p>
 
             <motion.div
@@ -920,9 +920,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="w-10 h-10 rounded-xl bg-[#F3ECF9] text-[#5B3278] flex items-center justify-center">
               <CalendarCheck2 className="w-5 h-5" />
             </div>
-            <h2 className="text-lg font-bold text-[#24172E]">حجز ذكي بدون تعارض</h2>
+            <h2 className="text-lg font-bold text-[#24172E]">حجز ذكي بتواريخ واضحة</h2>
             <p className="text-sm text-[#5E4D6B] leading-relaxed">
-              اعرف فورًا هل القاعة أو المصور متاح أو محجوز في تاريخ فرحك قبل إرسال طلبك، مع منع الحجز المزدوج آليًا.
+              اعرف فورًا هل القاعة أو المصور متاح أو محجوز في تاريخ فرحك قبل إرسال طلبك، ومنع الحجز المزدوج آليًا متاح
+              في باقة النمو الملكي والشريك البلاتيني.
             </p>
           </CinematicStaggerItem>
           <CinematicStaggerItem scatterIndex={1} className="velora-card rounded-2xl p-6 space-y-2.5">

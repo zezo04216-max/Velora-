@@ -83,7 +83,7 @@ export const VeloraCinematicSplash: React.FC<VeloraEntryScreenProps> = ({ onLogi
             className="h-px w-40 bg-gradient-to-r from-transparent via-white/70 to-transparent"
           />
           <motion.p {...fade(1.1)} className="max-w-sm text-sm leading-relaxed text-[#E8DCF3]">
-            أرقى القاعات والمصورين وتجهيزات الفرح والدعوات الإلكترونية، وحجز بتاريخ مؤكد بلا تعارض.
+            أرقى القاعات والمصورين وتجهيزات الفرح والدعوات الإلكترونية، مع تقويم يوضح التواريخ المحجوزة قبل الحجز.
           </motion.p>
 
           <motion.div {...fade(1.3)} className="mt-2 flex w-full flex-col gap-3">

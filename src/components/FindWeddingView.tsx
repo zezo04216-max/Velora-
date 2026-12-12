@@ -129,7 +129,7 @@ export const FindWeddingView: React.FC<FindWeddingViewProps> = ({
           </h1>
           <p className="text-sm sm:text-base text-[#5E4D6B] leading-relaxed">
             حدّد المحافظة وتاريخ الفرح وميزانيتك وعدد المدعوين والطابع الذي تحلم به، وستجهز لك VÉLORA باقات متكاملة من
-            القاعات والمصورين والخدمات المتاحة فعليًا في يومك دون أي تعارض حجوزات.
+            القاعات والمصورين والخدمات المتاحة فعليًا في يومك.
           </p>
         </div>
 
@@ -279,7 +279,7 @@ export const FindWeddingView: React.FC<FindWeddingViewProps> = ({
                   {reservedCount > 0 ? ` · استبعاد ${reservedCount} خيار محجوز في نفس اليوم` : ' · جميع القاعات والمصورين المرشحين متاحون'}
                 </>
               ) : (
-                'اختر تاريخ الفرح لفحص التوفر الفعلي ومنع تعارض المواعيد.'
+                'اختر تاريخ الفرح لفحص التوفر الفعلي قبل إرسال طلبك.'
               )}
             </p>
             <button

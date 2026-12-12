@@ -1098,7 +1098,7 @@ export function buildWeddingMatchPackages(
     services: ServiceRecord[]
   ): string[] => {
     const reasons: string[] = [];
-    if (input.weddingDate) reasons.push(`متاح للحجز بتاريخ ${input.weddingDate} دون تعارض مواعيد`);
+    if (input.weddingDate) reasons.push(`متاح للحجز بتاريخ ${input.weddingDate}`);
     if (vEntry?.cityMatch) reasons.push(`موقع مناسب داخل نطاق محافظة ${input.governorate}`);
     if (vEntry?.capacityExact) {
       reasons.push(
