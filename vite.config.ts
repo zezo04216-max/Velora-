@@ -1,12 +1,27 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+import fs from 'node:fs';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
     plugins: [
+      {
+        name: 'velora-page-cache-headers',
+        writeBundle({ dir }, bundle) {
+          if (!dir) return;
+          // A missing bundle falls back to HTML on Pages. Only real bundles may be immutable.
+          const file = path.join(dir, '_headers');
+          const base = fs.readFileSync(path.resolve(import.meta.dirname, 'public/_headers'), 'utf8');
+          const immutable = Object.keys(bundle).filter((name) => name.startsWith('assets/')).sort();
+          const rules = immutable.map((name) => `/${name}\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable`);
+          const count = base.split('\n').filter((line) => line.startsWith('/')).length + rules.length;
+          if (count > 100) throw new Error(`Cloudflare Pages _headers rule limit exceeded (${count}/100)`);
+          fs.writeFileSync(file, `${base.trimEnd()}\n${rules.join('\n')}\n`);
+        },
+      },
       react(),
       tailwindcss(),
       VitePWA({
@@ -52,12 +67,18 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+          globPatterns: ['**/*.{js,css,ico,png,svg}'],
+          navigateFallback: null,
           globIgnores: ['demo/**', 'cards/**'],
           cleanupOutdatedCaches: true,
           skipWaiting: true,
           clientsClaim: true,
           runtimeCaching: [
+            {
+              urlPattern: ({ request }) => request.mode === 'navigate',
+              handler: 'NetworkOnly',
+              options: { fetchOptions: { cache: 'no-store' } },
+            },
             {
               urlPattern: ({ url }) => url.pathname.startsWith('/cards/') || url.pathname.startsWith('/demo/'),
               handler: 'StaleWhileRevalidate',
