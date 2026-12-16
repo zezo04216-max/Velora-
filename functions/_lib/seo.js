@@ -37,7 +37,9 @@ const abs = (u) => (!u ? `${ORIGIN}/og-logo-v2.png` : /^https?:/i.test(u) ? u : 
 // Serves the app shell with the real title / description / preview image for one listing.
 export async function renderListing(context, coll, id, canonicalPath) {
   const url = new URL(context.request.url);
-  const shellRes = await context.env.ASSETS.fetch(new Request(`${url.origin}/`, { headers: context.request.headers }));
+  const asset = await context.env.ASSETS.fetch(`${url.origin}/`);
+  const shellRes = new Response(asset.body, asset);
+  shellRes.headers.set('Cache-Control', 'no-store');
   const l = await getListing(coll, id);
   if (l === 'gone') { // record no longer exists: real 404 (app shell still renders its own not-found view) so search engines drop the URL
     const r404 = new Response(shellRes.body, shellRes);
@@ -61,9 +63,7 @@ export async function renderListing(context, coll, id, canonicalPath) {
     .on('meta[property="og:image:width"]', set('content', '1200'))
     .on('meta[name="twitter:card"]', set('content', 'summary_large_image'))
     .on('link[rel="canonical"]', set('href', canon));
-  const res = new Response(shellRes.body, shellRes);
-  res.headers.set('Cache-Control', 'public, max-age=300');
-  return rw.transform(res);
+  return rw.transform(shellRes);
 }
 
 export { ORIGIN, listApproved };

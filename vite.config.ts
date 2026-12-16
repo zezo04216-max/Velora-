@@ -10,6 +10,17 @@ export default defineConfig(() => {
     plugins: [
       {
         name: 'velora-html-tweaks',
+        writeBundle({ dir }, bundle) {
+          if (!dir) return;
+          // A missing bundle falls back to HTML on Pages. Only real bundles may be immutable.
+          const file = path.join(dir, '_headers');
+          const base = fs.readFileSync(path.resolve(import.meta.dirname, 'public/_headers'), 'utf8');
+          const immutable = Object.keys(bundle).filter((name) => name.startsWith('assets/')).sort();
+          const rules = immutable.map((name) => `/${name}\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable`);
+          const count = base.split('\n').filter((line) => line.startsWith('/')).length + rules.length;
+          if (count > 100) throw new Error(`Cloudflare Pages _headers rule limit exceeded (${count}/100)`);
+          fs.writeFileSync(file, `${base.trimEnd()}\n${rules.join('\n')}\n`);
+        },
         transformIndexHtml: {
           order: 'post' as const,
           handler(html: string, ctx: { bundle?: Record<string, { type: string; fileName: string; isEntry?: boolean; name?: string; imports?: string[]; dynamicImports?: string[]; facadeModuleId?: string | null }> }) {
@@ -74,13 +85,19 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,svg}'],
+          globPatterns: ['**/*.{js,css,svg}'],
+          navigateFallback: null,
           globIgnores: ['demo/**', 'cards/**', 'assets/AdminDashboardView-*', 'assets/InvitationCardRenderer-*', 'assets/InvitationsView-*', 'assets/StandaloneInvitationView-*'],
           cleanupOutdatedCaches: true,
           importScripts: ['/push-sw.js'],
           skipWaiting: true,
           clientsClaim: true,
           runtimeCaching: [
+            {
+              urlPattern: ({ request }) => request.mode === 'navigate',
+              handler: 'NetworkOnly',
+              options: { fetchOptions: { cache: 'no-store' } },
+            },
             {
               urlPattern: ({ url }) => url.pathname.startsWith('/cards/') || url.pathname.startsWith('/demo/'),
               handler: 'StaleWhileRevalidate',
